@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xếp TKB</title>
+<meta name="claude:search" content="Công cụ xếp thời khoá biểu đại học kiểu lắp ghép. Người dùng tìm và chọn môn, rồi kéo hoặc bấm từng lớp để đặt vào lưới tuần; các lớp của môn khác bị trùng giờ tự động bị loại khỏi danh sách. Giao diện lưới thứ 2 đến thứ 7 với các khối màu theo môn, thanh bên liệt kê lớp, bảng mã lớp để đăng ký. Còn gọi là timetable planner, course scheduler.">
+<meta name="description" content="Xếp thời khoá biểu kiểu lắp ghép: đặt một lớp vào, các lớp trùng giờ của môn khác tự bị loại.">
+<meta name="theme-color" content="#00a862">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%2300a862%22/%3E%3Crect x=%226%22 y=%226%22 width=%229%22 height=%2210%22 rx=%222%22 fill=%22%230b0b10%22/%3E%3Crect x=%2217%22 y=%2212%22 width=%229%22 height=%2214%22 rx=%222%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Xếp TKB</h1>
+    <p id="dataInfo">Đang tải dữ liệu…</p>
+  </div>
+  <div class="planbar">
+    <label for="planSel">Phương án</label>
+    <select id="planSel"></select>
+    <input id="planName" aria-label="Tên phương án" maxlength="40">
+    <button id="planNew" type="button">Mới</button>
+    <button id="planDup" type="button">Nhân bản</button>
+    <button id="planDel" type="button">Xoá</button>
+  </div>
+</header>
+
+<main class="app">
+  <aside class="side"><div class="sidein">
+    <div class="search">
+      <label for="q">Thêm môn</label>
+      <input id="q" type="search" placeholder="Mã HP hoặc tên, vd: MI1121E, giải tích" autocomplete="off" spellcheck="false">
+      <ul id="results" class="results" role="listbox" hidden></ul>
+    </div>
+    <div class="toggles">
+      <label><input type="checkbox" id="useWeeks" checked> Xét tuần học khi kiểm tra trùng</label>
+      <label><input type="checkbox" id="showBlocked"> Hiện cả lớp bị loại</label>
+    </div>
+    <div id="courses" class="courses"></div>
+  </div></aside>
+
+  <section class="board" aria-label="Thời khoá biểu">
+    <div class="boardbar">
+      <p id="stat" class="stat"></p>
+      <label class="wk">Xem <select id="weekSel"></select></label>
+      <div class="btns">
+        <button id="undo" type="button" title="Ctrl+Z">Hoàn tác</button>
+        <button id="redo" type="button" title="Ctrl+Y">Làm lại</button>
+        <button id="clearAll" type="button">Gỡ hết lớp</button>
+      </div>
+    </div>
+    <div id="gridwrap" class="gridwrap scroll"><div id="grid" class="grid"></div></div>
+    <p class="hint">Bấm một lớp ở cột trái (hoặc kéo thả vào lưới) để đặt. Lớp của môn khác bị trùng giờ sẽ tự bị loại. Bấm × trên khối để gỡ.</p>
+    <div id="nofix" class="nofix"></div>
+
+  </section>
+
+  <section class="summary">
+    <div class="sumhead">
+      <h2>Danh sách đăng ký</h2>
+      <div class="btns">
+        <button id="copyTsv" type="button">Sao chép bảng</button>
+        <button id="copyCodes" type="button">Sao chép mã lớp</button>
+      </div>
+    </div>
+    <div id="warn"></div>
+    <div class="scroll"><table id="sumTable"></table></div>
+
+    <details class="io">
+      <summary>Nhập / xuất phương án, cập nhật dữ liệu TKB</summary>
+      <div class="iogrid">
+        <div>
+          <label for="ioText">JSON phương án</label>
+          <textarea id="ioText" rows="5" spellcheck="false" placeholder="Bấm “Xuất ra ô” để lấy JSON, hoặc dán JSON vào đây rồi bấm “Nhập từ ô”."></textarea>
+          <div class="btns">
+            <button id="ioExport" type="button">Xuất ra ô</button>
+            <button id="ioDownload" type="button">Tải file .json</button>
+            <button id="ioImport" type="button">Nhập từ ô</button>
+            <button id="ioFile" type="button">Nhập từ file</button>
+          </div>
+        </div>
+        <div>
+          <p class="muted" id="srcInfo"></p>
+          <div class="btns">
+            <button id="xlsxBtn" type="button">Nạp file TKB mới (.xlsx)</button>
+            <button id="resetData" type="button" hidden>Dùng lại dữ liệu gốc</button>
+          </div>
+          <p class="muted">File .xlsx được đọc ngay trên máy bạn, không gửi đi đâu. Muốn cập nhật cho mọi người dùng trang, chạy <code>tools/xlsx_to_json.py</code> rồi commit <code>data/tkb.json</code>.</p>
+        </div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input type="file" id="fileJson" accept=".json,application/json" hidden>
+<input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
